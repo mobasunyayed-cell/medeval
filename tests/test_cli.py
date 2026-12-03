@@ -112,3 +112,71 @@ def test_report_bootstrap_and_agreement(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "shared questions: 24" in out and "Cohen's kappa:" in out
     assert main(["agreement", a, str(tmp_path / "missing.json")]) == 2
+
+
+def _three_runs(tmp_path):
+    paths = []
+    for name in ("simulated:1.0", "simulated:0.5", "random:1"):
+        out = str(tmp_path / (name.replace(":", "_") + ".json"))
+        assert main(["run", "--data", DATA, "--model", name, "--out", out]) == 0
+        paths.append(out)
+    return paths
+
+
+def test_json_output_is_valid_json_without_nan(tmp_path, capsys):
+    import json
+
+    a, b, _ = _three_runs(tmp_path)
+    capsys.readouterr()
+    for argv in (
+        ["validate", DATA, "--json"],
+        ["report", a, "--json"],
+        ["compare", a, b, "--json"],
+        ["agreement", a, b, "--json"],
+        ["doctor", "--json"],
+    ):
+        assert main(argv) == 0, argv
+        json.loads(capsys.readouterr().out)  # parses, so no bare NaN either
+    assert main(["run", "--data", DATA, "--model", "simulated:1.0", "--out", a, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["summary"]["correct"] == 24
+
+
+def test_compare_all_applies_holm(tmp_path, capsys):
+    import json
+
+    paths = _three_runs(tmp_path)
+    capsys.readouterr()
+    assert main(["compare-all", *paths, "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["method"] == "holm" and len(data["pairs"]) == 3
+    assert all(p["p_adjusted"] >= p["comparison"]["p_value"] for p in data["pairs"])
+    assert main(["compare-all", *paths]) == 0
+    assert "Holm" in capsys.readouterr().out
+
+
+def test_compare_all_needs_three_runs(tmp_path, capsys):
+    a, b, _ = _three_runs(tmp_path)
+    capsys.readouterr()
+    assert main(["compare-all", a, b]) == 2
+    assert "at least three" in capsys.readouterr().err
+
+
+def test_contamination_command(tmp_path, capsys):
+    import json
+
+    text = Path(DATA).read_text(encoding="utf-8")
+    lines = [ln for ln in text.split("\n") if ln.strip() and not ln.startswith("#")]
+    first = json.loads(lines[0])
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("noise\n" + first["question"] + "\n", encoding="utf-8")
+    assert main(["contamination", "--data", DATA, "--corpus", str(corpus)]) == 0
+    assert "flagged: 1/24" in capsys.readouterr().out
+    assert main(["contamination", "--data", DATA, "--corpus", str(corpus), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["flagged"] == 1
+    assert main(["contamination", "--data", DATA, "--corpus", "nope.txt"]) == 2
+
+
+def test_doctor_exit_code_reflects_health(capsys):
+    assert main(["doctor", "--data", DATA]) == 0
+    assert "ready" in capsys.readouterr().out
+    assert main(["doctor", "--data", "missing.jsonl"]) == 1

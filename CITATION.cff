@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "medeval: evaluate language-model answers on medical questions"
 type: software
-version: 0.2.0
-date-released: 2026-11-14
+version: 0.3.0
+date-released: 2026-12-03
 license: MIT
 repository-code: "https://github.com/mobasunyayed-cell/medeval"
 authors:
