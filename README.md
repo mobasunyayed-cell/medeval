@@ -45,6 +45,9 @@ medeval run --data data/sample_mcq.jsonl --model simulated:0.8 --out runs/a.json
 medeval run --data data/sample_mcq.jsonl --model random:1 --out runs/b.json
 medeval report runs/a.json
 medeval compare runs/a.json runs/b.json
+medeval compare-all runs/a.json runs/b.json runs/c.json   # 3+ models, Holm-adjusted
+medeval contamination --data data/sample_mcq.jsonl --corpus some_corpus/
+medeval doctor --data data/sample_mcq.jsonl
 ```
 
 Real output from the commands above (the "models" here are built-in stand-ins, see below):
@@ -58,6 +61,9 @@ random:1: 10/24 correct (41.7%, 95% CI 24.5% to 61.2%), 0 unanswered.
 - Both correct: 9, both wrong: 4
 - Only A correct: 10, only B correct: 1
 - Exact McNemar p-value: 0.0117 (significant at 0.05)
+- Accuracy difference (A minus B): +37.5 points, 95% paired bootstrap CI +12.5 to +58.3
+- Effect size (Cohen's h): +0.79
+- With 24 questions the smallest difference detectable at 80% power is about 36.8 points.
 ```
 
 Note how wide the intervals are with 24 questions. A random guesser over four options should score about 25%, yet this one landed at 41.7%, and its interval still contains 25%. That is exactly why the interval is reported.
@@ -128,7 +134,7 @@ A rubric lists weighted criteria (each satisfied by any one of several phrases) 
 - **No runtime dependencies.** Statistics are implemented directly (`math.comb`, the Wilson formula, kappa) and verified in the tests against `scipy` and `scikit-learn`, plus property-based tests (Hypothesis) that look for counterexamples such as asymmetric p-values or intervals outside 0 to 1.
 - **Wilson, not the normal approximation,** so intervals stay inside 0 to 1 for small samples and extreme accuracies.
 - **Exact McNemar, not a chi-square approximation,** because discordant pairs are often few.
-- **Strict typing** (`mypy --strict`) and linting (`ruff`) run in CI on Python 3.10, 3.11 and 3.12, with a 90% coverage gate. The suite has 144 tests.
+- **Strict typing** (`mypy --strict`) and linting (`ruff`) run in CI on Python 3.10, 3.11 and 3.12, with a 90% coverage gate. The suite has 197 tests, including cross-checks against scipy, scikit-learn and statsmodels (see [Validity](docs/validity.md)).
 - **Failures are data, not crashes.** One failed call becomes an error on that question. A crash mid-run loses nothing thanks to the checkpoint.
 - **Saved runs are versioned** (`schema_version`) so old files fail loudly instead of being misread.
 
@@ -138,6 +144,8 @@ A rubric lists weighted criteria (each satisfied by any one of several phrases) 
 - The bundled dataset is tiny and author-written.
 - Accuracy on multiple-choice questions is not clinical competence.
 - The rubric scorer matches words, not meaning.
+- Small sets cannot separate close models; `compare` prints the smallest detectable gap. See
+  [docs/limitations.md](docs/limitations.md).
 
 ## Development
 

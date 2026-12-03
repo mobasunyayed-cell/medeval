@@ -59,6 +59,33 @@ def cohens_kappa(
     return 1.0 - (observed_cost / n) / (expected_cost / n**2)
 
 
+def gwet_ac1(a: Sequence[str], b: Sequence[str]) -> float:
+    """Gwet's AC1 for two raters: agreement that stays stable when one label dominates.
+
+    Cohen's kappa can be very low even when raters agree on 95% of items, if almost every
+    item has the same label (the kappa paradox). AC1 corrects for that. Returns NaN when
+    only one label exists or chance agreement is total.
+    """
+    if len(a) != len(b):
+        raise ValueError("both raters must label the same number of items")
+    if not a:
+        raise ValueError("need at least one item")
+    n = len(a)
+    labels = sorted(set(a) | set(b))
+    q = len(labels)
+    if q < 2:
+        return math.nan
+    observed = sum(x == y for x, y in zip(a, b, strict=True)) / n
+    chance = 0.0
+    for label in labels:
+        pi = (list(a).count(label) + list(b).count(label)) / (2 * n)
+        chance += pi * (1 - pi)
+    chance /= q - 1
+    if chance >= 1.0:
+        return math.nan
+    return (observed - chance) / (1 - chance)
+
+
 def interpret_kappa(kappa: float) -> str:
     """Landis and Koch (1977) verbal labels. Conventional, not a law of nature."""
     if math.isnan(kappa):
@@ -82,6 +109,7 @@ class Agreement:
     percent_agreement: float
     kappa: float
     interpretation: str
+    gwet_ac1: float = math.nan
 
 
 def run_agreement(a: Run, b: Run) -> Agreement:
@@ -95,4 +123,6 @@ def run_agreement(a: Run, b: Run) -> Agreement:
     right = [b_by_id[q] for q in shared]
     kappa = cohens_kappa(left, right)
     same = sum(x == y for x, y in zip(left, right, strict=True))
-    return Agreement(len(shared), same / len(shared), kappa, interpret_kappa(kappa))
+    return Agreement(
+        len(shared), same / len(shared), kappa, interpret_kappa(kappa), gwet_ac1(left, right)
+    )

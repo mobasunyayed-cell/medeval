@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "medeval"
-version = "0.2.0"
+version = "0.3.0"
 description = "Evaluate language-model answers on medical questions, with confidence intervals and paired significance tests."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -27,6 +27,7 @@ dev = [
     "hypothesis>=6",
     "scipy>=1.11",
     "scikit-learn>=1.4",
+    "statsmodels>=0.14",
     "ruff>=0.6",
     "mypy>=1.10",
 ]
@@ -36,6 +37,9 @@ medeval = "medeval.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+medeval = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

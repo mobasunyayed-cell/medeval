@@ -37,3 +37,19 @@ def test_returns_none_when_no_choice(text):
 
 def test_valid_letters_are_respected():
     assert extract_choice("Answer: E", "ABCDE") == "E"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("الإجابة: ب", "B"),
+        ("الإجابة الصحيحة هي C", "C"),
+        ("الجواب هو (أ)", "A"),
+        ("الاختيار د.", "D"),
+        ("بعد التفكير... الإجابة: هـ", "E"),
+        ("الإجابة الصحيحة هي الخيار الثاني", None),
+        ("answer: B\nالإجابة: ج", "C"),
+    ],
+)
+def test_arabic_answers(text, expected):
+    assert extract_choice(text) == expected

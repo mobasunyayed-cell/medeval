@@ -80,3 +80,30 @@ def test_run_agreement_needs_overlap():
     other = Run("m", "d", "t", [Result("zzz", "s", "d", "A", "A", True, "", None)])
     with pytest.raises(CompareError):
         run_agreement(make_run(["A"]), other)
+
+
+def test_gwet_ac1_perfect_and_undefined_cases():
+    from medeval.agreement import gwet_ac1
+
+    assert gwet_ac1(list("ABAB"), list("ABAB")) == pytest.approx(1.0)
+    assert math.isnan(gwet_ac1(["A", "A"], ["A", "A"]))
+    with pytest.raises(ValueError):
+        gwet_ac1(["A"], ["A", "B"])
+
+
+def test_gwet_ac1_resists_the_kappa_paradox():
+    from medeval.agreement import cohens_kappa, gwet_ac1
+
+    # 96 of 100 agree, but almost every item carries the same label.
+    a = ["yes"] * 94 + ["no"] * 2 + ["yes"] * 2 + ["no"] * 2
+    b = ["yes"] * 94 + ["yes"] * 2 + ["no"] * 2 + ["no"] * 2
+    assert gwet_ac1(a, b) > 0.9 > cohens_kappa(a, b)
+
+
+def test_gwet_ac1_hand_computed():
+    from medeval.agreement import gwet_ac1
+
+    # a = A A B B, b = A B B B: pa = .75; pi_A = 3/8, pi_B = 5/8; pe = 2*(3/8*5/8)/(2-1)... = .46875
+    a, b = list("AABB"), list("ABBB")
+    pe = (3 / 8) * (5 / 8) + (5 / 8) * (3 / 8)
+    assert gwet_ac1(a, b) == pytest.approx((0.75 - pe) / (1 - pe))

@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-03
+
+### Added
+- `medeval compare-all`: every pairwise comparison of three or more runs with Holm-adjusted
+  p-values.
+- `medeval compare` now reports the accuracy difference with a paired bootstrap interval,
+  Cohen's h, and the smallest difference the question set can detect at 80% power.
+- `medeval.stats`: Holm adjustment, Cohen's h, paired difference interval, exact McNemar power,
+  sample-size planning and minimum detectable difference. No new runtime dependencies.
+- Gwet's AC1 next to Cohen's kappa in `medeval agreement` (stable under the kappa paradox).
+- `medeval contamination`: finds questions whose stem or n-grams appear in a text corpus you
+  provide (.txt, .md, .jsonl, or folders), with Arabic spelling normalisation.
+- `medeval doctor`: environment check that reports whether an API key exists without ever
+  printing it.
+- `--json` on validate, run, report, compare, compare-all, agreement, rubric, contamination
+  and doctor, so scripts and AI agents can read results without parsing text.
+- Answer extraction understands Arabic statements such as "الإجابة: ب".
+- Documentation pages: Validity (what each statistic is checked against) and Limitations.
+- `py.typed` marker so type checkers use the package's annotations.
+- `skill/` folder with a SKILL.md and `scripts/build_skill.py`, which builds a lightweight zip
+  with an option to leave out the Anthropic provider.
+- Tests checking Holm against statsmodels and power against brute-force enumeration.
+
+### Changed
+- `Comparison` and `Agreement` gained fields with defaults, so existing code keeps working.
+
 ## [Unreleased]
 
 ### Added
