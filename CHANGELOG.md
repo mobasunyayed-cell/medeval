@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `medeval flips`: paired robustness analysis between a baseline run and a perturbed run, with
+  harmful and helpful flips, an Agresti-Min interval for the accuracy difference and an exact
+  McNemar p-value.
+- `medeval power`, `sample-size` and `mdd`: exact power, required number of paired questions and
+  minimum detectable difference for the exact McNemar test.
+- `medeval adjust`: Benjamini-Hochberg and Holm corrections for many comparisons.
+- Tests checking the new statistics against statsmodels, direct enumeration and Monte Carlo
+  simulation, including the coverage of the paired-difference interval.
 - pre-commit hooks, Dependabot, CodeQL scanning and a tag-driven release workflow.
 - MkDocs documentation site published with GitHub Pages.
 - Dockerfile, package build check and image smoke test in CI.

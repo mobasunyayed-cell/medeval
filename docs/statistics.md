@@ -27,8 +27,36 @@ weights treat the categories as ordered, so near misses cost less than far misse
 labels (slight, fair, moderate, substantial, almost perfect) follow Landis and Koch (1977) and
 are conventions, not laws.
 
+## Paired difference interval
+
+For a baseline and a perturbed run on the same questions, let `b` be the questions right only
+in the baseline (harmful flips) and `c` those right only in the variant (helpful flips). The
+accuracy difference is `(c - b) / n`. The interval adds one half to each of the four cells
+(Agresti and Min, 2005) and then uses the Wald formula with `n + 2` pairs. Without the
+adjustment the interval is too narrow when disagreements are few and has zero width when there
+are none. The tests simulate its coverage for several disagreement patterns.
+
+## Power of the exact McNemar test
+
+With `n` paired questions, the number of disagreements `D` is `Binomial(n, p_a + p_b)`. Given
+`D = d`, the number won by A is `Binomial(d, p_a / (p_a + p_b))`. For each `d` the exact test
+rejects when the smaller count is at most a critical value, found from the null
+`Binomial(d, 0.5)`. Power is the sum over `d` of `P(D = d)` times the chance of landing in that
+rejection region. The sample size is the smallest `n` that reaches the target, with the next ten
+sizes checked because the power of an exact test is not perfectly smooth in `n`. The minimum
+detectable difference fixes the expected disagreement rate and searches for the smallest net gap
+that reaches the target power.
+
+## Multiple comparisons
+
+Benjamini-Hochberg controls the expected share of false discoveries and is the usual choice for
+many model or condition comparisons. Holm controls the chance of any false positive and is valid
+under any dependence, so it is the stricter choice. Both return adjusted p-values in the input
+order.
+
 ## How the code is verified
 
-Wilson intervals and McNemar p-values are compared with `scipy`, and kappa with
-`scikit-learn`, in the test suite. Property-based tests (Hypothesis) check symmetry, bounds and
+Wilson intervals and McNemar p-values are compared with `scipy`, kappa with `scikit-learn`, and
+the multiplicity corrections with `statsmodels`, in the test suite. Power is compared with a
+direct enumeration and a Monte Carlo simulation. Property-based tests (Hypothesis) check symmetry, bounds and
 monotonicity on generated inputs.

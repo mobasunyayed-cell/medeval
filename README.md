@@ -13,6 +13,8 @@ A small, dependency-free Python toolkit for evaluating language-model answers on
 2. **Is model A really better than model B?** Paired comparison with an exact McNemar test on the questions both models saw.
 3. **Where does it fail?** Results are broken down by specialty and difficulty, and missed questions are listed.
 4. **Do two raters really agree?** Cohen's kappa (plain or weighted) between two models, or between a model and a human.
+5. **Does the answer survive a change that should not matter?** Paired flip analysis between a baseline run and a perturbed run (a brand name swapped for the generic, a translated prompt), with a confidence interval for the accuracy difference.
+6. **Is the study big enough to find anything?** Exact power, required sample size and minimum detectable difference for a paired comparison, plus Benjamini-Hochberg and Holm corrections for many comparisons.
 
 It also includes a transparent, weighted-checklist **rubric scorer** for free-text answers.
 
@@ -88,6 +90,41 @@ Cohen's kappa: 0.700 (substantial)
 
 Wilson and bootstrap intervals differ at the edges. For 22 of 24 correct, Wilson gives 74.2% to 97.7% while the bootstrap gives 79.2% to 100%. The bootstrap upper bound reaches 100% because resampling can draw an all-correct sample, which is why Wilson is the default. In Python, `cohens_kappa(a, b, categories, weights="linear")` supports ordered scales such as 1 to 5 rubric scores.
 
+## Robustness and study planning
+
+Ask the same questions twice, once as written and once with a change that leaves the correct answer untouched, keeping the same question ids in both files. `flips` then reports how many answers changed and in which direction:
+
+```bash
+medeval flips runs/base.json runs/variant.json
+```
+
+```
+# Robustness: simulated:0.9 (baseline) vs simulated:0.6 (variant)
+
+- Shared questions: 24
+- Accuracy baseline: 91.7%
+- Accuracy variant: 75.0%
+- Difference (variant minus baseline): -16.7 points, 95% CI -31.2 to +0.4
+- Answers that changed: 4 (16.7%)
+- Harmful flips (right, then wrong): 4
+- Helpful flips (wrong, then right): 0
+- Both correct: 18, both wrong: 2
+- Exact McNemar p-value: 0.1250 (not significant at 0.05)
+```
+
+The interval is the Agresti-Min "add one half to every cell" interval for matched proportions. A plain Wald interval is too narrow when disagreements are few and has zero width when there are none. The test suite simulates its coverage and requires it to stay close to 95%.
+
+Plan the study before calling any model. The exact McNemar test only learns from questions on which the two conditions disagree, so power depends on how many disagreements you expect, not only on the number of questions:
+
+```bash
+medeval power --n 300 --a-only 0.08 --b-only 0.03          # power: 69.9%
+medeval sample-size --a-only 0.07 --b-only 0.02            # 303 paired questions for 80% power
+medeval mdd --n 300 --discordance 0.1                      # smallest detectable difference: 5.3%
+medeval adjust 0.012 0.04 0.03 0.2 --method bh             # Benjamini-Hochberg q-values
+```
+
+`--a-only` and `--b-only` are the expected shares of questions only A, or only B, gets right. Use `--method holm` when even one false positive among the comparisons would matter.
+
 ## Models
 
 | Spec | What it does |
@@ -128,7 +165,7 @@ A rubric lists weighted criteria (each satisfied by any one of several phrases) 
 - **No runtime dependencies.** Statistics are implemented directly (`math.comb`, the Wilson formula, kappa) and verified in the tests against `scipy` and `scikit-learn`, plus property-based tests (Hypothesis) that look for counterexamples such as asymmetric p-values or intervals outside 0 to 1.
 - **Wilson, not the normal approximation,** so intervals stay inside 0 to 1 for small samples and extreme accuracies.
 - **Exact McNemar, not a chi-square approximation,** because discordant pairs are often few.
-- **Strict typing** (`mypy --strict`) and linting (`ruff`) run in CI on Python 3.10, 3.11 and 3.12, with a 90% coverage gate. The suite has 144 tests.
+- **Strict typing** (`mypy --strict`) and linting (`ruff`) run in CI on Python 3.10, 3.11 and 3.12, with a 90% coverage gate. The suite has 186 tests.
 - **Failures are data, not crashes.** One failed call becomes an error on that question. A crash mid-run loses nothing thanks to the checkpoint.
 - **Saved runs are versioned** (`schema_version`) so old files fail loudly instead of being misread.
 
@@ -159,6 +196,9 @@ src/medeval/
   metrics.py   accuracy, Wilson and bootstrap intervals, breakdowns
   compare.py   paired comparison, exact McNemar test
   agreement.py Cohen's kappa (plain, linear, quadratic) between runs or raters
+  robustness.py flip analysis between a baseline run and a perturbed run
+  power.py     exact power, sample size and minimum detectable difference for McNemar
+  multiplicity.py Benjamini-Hochberg and Holm corrections
   report.py    Markdown reports
   rubric.py    weighted checklist scoring
   cli.py       command-line interface

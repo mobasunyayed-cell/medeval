@@ -1,4 +1,8 @@
-"""Command-line interface: ``medeval validate | run | report | compare | rubric``."""
+"""Command-line interface.
+
+Commands: ``validate | run | report | compare | agreement | flips | rubric`` and the planning
+helpers ``power | sample-size | mdd | adjust``.
+"""
 
 from __future__ import annotations
 
@@ -12,11 +16,19 @@ from medeval.compare import CompareError, paired_compare
 from medeval.dataset import DatasetError, load_questions
 from medeval.metrics import summarize
 from medeval.models import ModelError, make_model
-from medeval.report import render_comparison, render_markdown
+from medeval.multiplicity import benjamini_hochberg, holm
+from medeval.power import mcnemar_power, minimum_detectable_difference, required_pairs
+from medeval.report import render_comparison, render_flips, render_markdown
+from medeval.robustness import analyze_flips
 from medeval.rubric import RubricError, load_rubric, score_response
 from medeval.runner import RunFormatError, load_run, make_run, run_eval, save_run
 
-_USER_ERRORS = (DatasetError, ModelError, RunFormatError, CompareError, RubricError)
+
+class UsageError(ValueError):
+    """Raised when the arguments of a planning command make no sense."""
+
+
+_USER_ERRORS = (DatasetError, ModelError, RunFormatError, CompareError, RubricError, UsageError)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,10 +68,42 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("run_a")
     p.add_argument("run_b")
 
+    p = sub.add_parser(
+        "flips", help="how many answers change between a baseline run and a perturbed run"
+    )
+    p.add_argument("baseline")
+    p.add_argument("variant")
+
     p = sub.add_parser("rubric", help="score a free-text response against a rubric")
     p.add_argument("--rubric", required=True)
     p.add_argument("--response", required=True, help="text file containing the response")
+
+    p = sub.add_parser("power", help="exact power of a paired comparison with N questions")
+    _add_design_arguments(p)
+    p.add_argument("--n", type=int, required=True, help="number of paired questions")
+
+    p = sub.add_parser("sample-size", help="paired questions needed to reach a target power")
+    _add_design_arguments(p)
+    p.add_argument("--target-power", type=float, default=0.8)
+
+    p = sub.add_parser("mdd", help="smallest accuracy difference N questions can detect")
+    p.add_argument("--n", type=int, required=True, help="number of paired questions")
+    p.add_argument(
+        "--discordance", type=float, required=True, help="expected share of questions that differ"
+    )
+    p.add_argument("--target-power", type=float, default=0.8)
+    p.add_argument("--alpha", type=float, default=0.05)
+
+    p = sub.add_parser("adjust", help="correct a list of p-values for multiple comparisons")
+    p.add_argument("pvalues", nargs="+", type=float)
+    p.add_argument("--method", choices=["bh", "holm"], default="bh")
     return parser
+
+
+def _add_design_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--a-only", type=float, required=True, help="share only A gets right")
+    p.add_argument("--b-only", type=float, required=True, help="share only B gets right")
+    p.add_argument("--alpha", type=float, default=0.05)
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
@@ -123,6 +167,56 @@ def _cmd_agreement(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_flips(args: argparse.Namespace) -> int:
+    baseline, variant = load_run(args.baseline), load_run(args.variant)
+    print(render_flips(baseline, variant, analyze_flips(baseline, variant)))
+    return 0
+
+
+def _cmd_power(args: argparse.Namespace) -> int:
+    try:
+        value = mcnemar_power(args.n, args.a_only, args.b_only, args.alpha)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    print(f"power: {value:.1%} ({args.n} pairs, alpha {args.alpha:g})")
+    return 0
+
+
+def _cmd_sample_size(args: argparse.Namespace) -> int:
+    try:
+        n = required_pairs(args.a_only, args.b_only, args.target_power, args.alpha)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    print(f"{n} paired questions for {args.target_power:.0%} power (alpha {args.alpha:g})")
+    return 0
+
+
+def _cmd_mdd(args: argparse.Namespace) -> int:
+    try:
+        gap = minimum_detectable_difference(args.n, args.discordance, args.target_power, args.alpha)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    print(
+        f"smallest detectable accuracy difference: {gap:.1%} "
+        f"({args.n} pairs, {args.discordance:.0%} expected disagreement, "
+        f"{args.target_power:.0%} power)"
+    )
+    return 0
+
+
+def _cmd_adjust(args: argparse.Namespace) -> int:
+    try:
+        adjusted = benjamini_hochberg(args.pvalues) if args.method == "bh" else holm(args.pvalues)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    label = "BH q-value" if args.method == "bh" else "Holm p-value"
+    print(f"| raw p | {label} |")
+    print("|---|---|")
+    for raw, adj in zip(args.pvalues, adjusted, strict=True):
+        print(f"| {raw:.4g} | {adj:.4g} |")
+    return 0
+
+
 def _cmd_rubric(args: argparse.Namespace) -> int:
     rubric = load_rubric(args.rubric)
     response = Path(args.response)
@@ -142,7 +236,12 @@ _COMMANDS = {
     "report": _cmd_report,
     "compare": _cmd_compare,
     "agreement": _cmd_agreement,
+    "flips": _cmd_flips,
     "rubric": _cmd_rubric,
+    "power": _cmd_power,
+    "sample-size": _cmd_sample_size,
+    "mdd": _cmd_mdd,
+    "adjust": _cmd_adjust,
 }
 
 

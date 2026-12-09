@@ -27,6 +27,7 @@ dev = [
     "hypothesis>=6",
     "scipy>=1.11",
     "scikit-learn>=1.4",
+    "statsmodels>=0.14",
     "ruff>=0.6",
     "mypy>=1.10",
 ]
