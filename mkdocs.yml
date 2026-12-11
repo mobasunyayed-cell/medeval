@@ -7,3 +7,5 @@ nav:
   - Home: index.md
   - Usage: usage.md
   - Statistics: statistics.md
+  - Validity: validity.md
+  - Limitations: limitations.md

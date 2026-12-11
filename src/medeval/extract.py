@@ -10,6 +10,12 @@ _KEYWORD = re.compile(
     r"(?i:final answer|correct answer|correct option|correct choice|answer)"
     r"\s*(?:is|:|=|-)?\s*[\(\[]?([A-Z])[\)\]]?(?![A-Za-z])"
 )
+# Arabic: "الإجابة: ب", "الإجابة الصحيحة هي C". Arabic option letters map to A to E.
+_AR_LETTERS = {"أ": "A", "ا": "A", "ب": "B", "ج": "C", "د": "D", "هـ": "E", "ه": "E"}
+_AR_KEYWORD = re.compile(
+    r"(?:الإجابة|الاجابة|الجواب|الاختيار|الخيار)(?:\s+الصحيحة)?\s*(?:هي|هو|:|=|-)?\s*"
+    r"[\(\[]?(هـ|[A-Eأابجده])[\)\]]?(?![\w\u0640])"
+)
 _BARE = re.compile(r"^[\(\[]?([A-Za-z])[\)\]\.:]?$")
 _LEADING = re.compile(r"^[\(\[]?([A-Z])[\)\]\.:]\s")
 
@@ -26,6 +32,8 @@ def extract_choice(text: str | None, valid: str = "ABCDE") -> str | None:
     allowed = set(valid.upper())
 
     hits = [m.group(1) for m in _KEYWORD.finditer(cleaned) if m.group(1) in allowed]
+    ar_hits = [_AR_LETTERS.get(m.group(1), m.group(1)) for m in _AR_KEYWORD.finditer(cleaned)]
+    hits += [letter for letter in ar_hits if letter in allowed]
     if hits:
         return hits[-1]
 
